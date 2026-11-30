@@ -1,0 +1,10 @@
+{
+  "name": "reels-speed",
+  "private": true,
+  "scripts": {
+    "test": "bun test --timeout 20000"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

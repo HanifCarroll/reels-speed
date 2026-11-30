@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="style-src 'nonce-fixture'">
+  <title>Reels Speed test fixture</title>
+  <style nonce="fixture">
+    body { margin: 0; background: #15151b; color: #f2f2f5; font: 16px system-ui, sans-serif; }
+    header { padding: 24px; border-bottom: 1px solid #323239; }
+    main { display: flex; justify-content: center; gap: 24px; padding: 32px; }
+    .reel { width: 220px; height: 360px; position: relative; }
+    video { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+    .overlay { position: absolute; inset: 0; display: flex; align-items: end; padding: 16px; }
+    #navigate, .messages { background: #303038; color: inherit; padding: 12px 18px; border: 0; border-radius: 20px; }
+    #navigate { margin-left: 24px; }
+    .messages { position: fixed; right: 16px; bottom: 16px; }
+    input { display: none !important; }
+  </style>
+</head>
+<body data-window-clicks="0">
+  <header>Reels Speed test fixture</header>
+  <main></main>
+  <button id="navigate">Next reel</button>
+  <span class="messages">Messages</span>
+  <script>
+    function reel(id) {
+      const frame = document.createElement("section");
+      frame.className = "reel";
+      const video = document.createElement("video");
+      Object.assign(video, { id: `video-${id}`, src: "/clip.webm", muted: true, loop: true, autoplay: true });
+      const overlay = document.createElement("div");
+      overlay.className = "overlay";
+      overlay.id = `overlay-${id}`;
+      overlay.textContent = `Reel ${id}`;
+      overlay.dataset.clicks = "0";
+      overlay.addEventListener("click", () => overlay.dataset.clicks++);
+      frame.append(video, overlay);
+      return frame;
+    }
+
+    window.addEventListener("click", (event) => {
+      if (event.target.matches(".overlay")) document.body.dataset.windowClicks++;
+    }, true);
+
+    const feed = document.querySelector("main");
+    feed.append(reel(1), reel(2));
+    document.querySelector("#navigate").addEventListener("click", () => {
+      history.pushState(null, "", "/reel/3");
+      feed.lastElementChild.replaceWith(reel(3));
+      setTimeout(() => {
+        document.body.dataset.rateBeforeReset = document.querySelector("#video-3").playbackRate;
+        document.querySelectorAll("video").forEach((video) => video.playbackRate = 1);
+        document.body.dataset.rateAfterReset = document.querySelector("#video-3").playbackRate;
+      }, 150);
+    });
+  </script>
+</body>
+</html>
