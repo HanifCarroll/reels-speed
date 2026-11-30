@@ -1,8 +1,15 @@
 {
   "name": "reels-speed",
   "private": true,
+  "description": "Hold for 2× or set a playback speed on Instagram in desktop Chrome.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HanifCarroll/reels-speed.git"
+  },
   "scripts": {
-    "test": "bun test --timeout 20000"
+    "test": "bun test --timeout 20000",
+    "package": "mkdir -p dist && git archive --format=zip -o dist/reels-speed.zip HEAD manifest.json logic.js content.js icons LICENSE"
   },
   "devDependencies": {
     "playwright": "1.57.0"

@@ -1,33 +1,82 @@
 # Reels Speed
 
-Speed up Instagram videos in desktop Chrome. Hold the primary mouse button over a video for a quarter second to play it at **2×**, even when the speed switch is off or set higher. Release, move the pointer out of the window, or switch away from the tab to restore the previous speed. A quick click still does what it normally does on Instagram.
+Reels Speed is a small Chrome extension that adds speed controls to Instagram videos on desktop. Hold the mouse button on a Reel to watch it at 2×, or set a speed from 1× to 4× for every video.
 
-Use the pill above Messages to set the speed for every video on the page. The slider runs from **1× to 4×** in quarter steps. When the switch is off, videos play at 1× and the slider only changes the saved setting. Chrome remembers both settings in your local Chrome profile. The switch starts off, with 1.5× selected. There are no keyboard shortcuts.
+![An Instagram Reel playing at 2× while the mouse button is held, with the speed control above the Messages button](docs/screenshot.png)
 
-## Install in Chrome
+<sub>The video in the screenshot is blurred.</sub>
 
-1. Keep a local copy of this repo. On the Air, the install copy is `~/projects/reels-speed`.
-2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
-3. Click **Load unpacked** and select the repo root (the folder containing `manifest.json`). No build or dependency install is needed.
-4. Refresh any Instagram tabs you already have open.
+## What it does
 
-To update, pull `main` in the install copy, click the extension's reload icon on `chrome://extensions`, and refresh Instagram.
+- **Hold to play at 2×.** Press and hold the primary mouse button on a video for a quarter of a second. It plays at 2× and shows a 2× badge, even when the switch is off or set to another speed. Let go, move the pointer out of the window, or switch tabs, and the video returns to its previous speed. A short click still pauses and plays the video as usual.
+- **Set a speed for every video.** A small control above Instagram's Messages button has a switch and a slider. Turn the switch on and every video plays at the slider's speed, from 1× to 4× in steps of 0.25. New Reels start at that speed as you scroll. With the switch off, videos play at 1× and the slider only changes the saved speed.
+- **Remember your choice.** Chrome saves the switch and the speed in your Chrome profile, so they stay set the next time you open Instagram. The switch starts off, with 1.5× selected.
 
-The extension runs only on `https://www.instagram.com/*`. Its only requested permission is `storage`. It has no background worker, analytics, or network requests.
+There are no keyboard shortcuts. The extension runs only on `www.instagram.com`. It asks for one permission (`storage`), makes no network requests, and has no analytics.
+
+## Install
+
+Reels Speed is not in the Chrome Web Store, so you install it from this repo:
+
+1. Download `reels-speed.zip` from the [latest release](https://github.com/HanifCarroll/reels-speed/releases/latest) and unzip it. You can also clone the repo instead.
+2. Open `chrome://extensions` in Chrome and turn on **Developer mode** in the top right corner.
+3. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+4. Reload any Instagram tabs you already have open.
+
+Keep the folder where it is, because Chrome loads the extension from it each time it starts.
+
+To update, replace the folder's contents with the new release (or run `git pull` in your clone). Then click the reload icon on the extension's card in `chrome://extensions` and reload Instagram. Chrome does not update an unpacked extension by itself.
 
 ## How it works
 
-The content script finds the visible video under the pointer by its bounds, even when an Instagram overlay receives the click. A completed hold consumes just its release click. The 2× badge and speed controls live in a closed shadow root. The extension applies the selected rate to new videos and restores it if the page resets it while playing or navigating.
+The extension is two plain JavaScript files that Chrome loads into Instagram pages. There is no build step and no background worker.
 
-Chrome stores one local settings record with the keys `enabled` (boolean) and `speed` (number from 1 to 4, rounded to the nearest quarter).
+- `content.js` finds the video under the pointer by comparing the pointer's position with each visible video's bounds. Instagram covers its player with transparent layers, so the element under the pointer is usually not the video itself.
+- After the button has been down for 250 ms, the video switches to 2× and the badge appears. On release, the video returns to its previous speed, and the extension cancels the one click that the release produces, so the video keeps playing.
+- Instagram resets a video's speed when it loads a new Reel or reuses a player. The extension listens for `play`, `loadedmetadata`, and `ratechange` events and watches the page for new `<video>` elements, then applies the chosen speed again.
+- The badge and the control live in a closed shadow root, so Instagram's styles and the extension's styles don't affect each other.
+- `logic.js` holds the parts that don't touch the page: rounding the speed, the hold state machine, and picking the video at a point. The unit tests cover these.
 
-## Test
+## Privacy
+
+Reels Speed stores two values in `chrome.storage.local`: `enabled` (whether the switch is on) and `speed` (a number from 1 to 4, rounded to the nearest 0.25). They stay in your Chrome profile. The extension does not read your posts, messages, or account details, and it sends nothing anywhere. [PRIVACY.md](PRIVACY.md) has the full policy.
+
+## Develop
+
+You need [Bun](https://bun.sh) 1.3 or later. If you use [mise](https://mise.jdx.dev), `mise install` sets up the versions pinned in `mise.toml`.
 
 ```sh
-mise install
-mise exec -- bun install --frozen-lockfile
-mise exec -- bunx playwright install chromium --only-shell
-mise exec -- bun run test
+bun install --frozen-lockfile
+bunx playwright install chromium --only-shell
+bun run test
 ```
 
-Bun runs both the unit tests and the Playwright test against a synthetic fixture. The browser test saves `proof/reels-speed.png`.
+The unit tests cover `logic.js`. The browser test loads the extension's scripts into a local test page (`tests/fixture.html`) in headless Chromium. It checks holding, quick clicks, the switch, the slider, saved settings, and a page that replaces its videos as you move to the next Reel. It saves a screenshot to `proof/reels-speed.png`, which git ignores.
+
+After you change the code, click the reload icon on the extension's card in `chrome://extensions` and reload Instagram to try it on the real site.
+
+To build the zip for a release:
+
+```sh
+bun run package
+```
+
+This writes `dist/reels-speed.zip` from the last commit, with only the files Chrome needs.
+
+| Path | Contents |
+| --- | --- |
+| `manifest.json` | The Manifest V3 extension manifest |
+| `content.js` | The page script: the hold gesture, the speed control, and reapplying the speed |
+| `logic.js` | Pure helpers shared by `content.js` and the tests |
+| `icons/` | Toolbar and store icons |
+| `tests/` | Unit tests, the browser test, and its test page and video |
+
+## Contributing
+
+Issues and pull requests are welcome. Instagram changes its pages often, so if something stops working, open an issue with your Chrome version and what you saw. Please run `bun run test` before you open a pull request.
+
+## License
+
+Reels Speed is released under the [MIT License](LICENSE).
+
+Reels Speed is not affiliated with, endorsed by, or sponsored by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.

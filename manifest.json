@@ -3,6 +3,7 @@
   "name": "Reels Speed",
   "version": "1.0.0",
   "description": "Hold for 2× or set a playback speed on Instagram.",
+  "homepage_url": "https://github.com/HanifCarroll/reels-speed",
   "permissions": ["storage"],
   "icons": {
     "16": "icons/16.png",
