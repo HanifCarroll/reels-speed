@@ -29,7 +29,7 @@
     }
     .pill {
       right: 16px;
-      bottom: 80px;
+      bottom: 104px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -101,6 +101,9 @@
 
   toggle.addEventListener("change", settingsChanged);
   slider.addEventListener("input", settingsChanged);
+  // Hand keyboard focus back so Instagram's arrow keys keep moving between reels.
+  toggle.addEventListener("change", () => toggle.blur());
+  slider.addEventListener("change", () => slider.blur());
   toggle.disabled = slider.disabled = true;
   updateControls();
   chrome.storage.local.get(defaults).then((saved) => {
