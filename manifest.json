@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Reels Speed",
-  "version": "1.0.0",
-  "description": "Hold for 2× or set a playback speed on Instagram.",
+  "version": "1.1.0",
+  "description": "Hold for 2× or set a playback speed on Instagram and YouTube Shorts.",
   "homepage_url": "https://github.com/HanifCarroll/reels-speed",
   "permissions": ["storage"],
   "icons": {
@@ -12,7 +12,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.instagram.com/*"],
+      "matches": ["https://www.instagram.com/*", "https://www.youtube.com/*"],
       "js": ["logic.js", "content.js"],
       "run_at": "document_start"
     }

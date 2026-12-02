@@ -144,3 +144,89 @@ test("desktop holds, quick clicks, and persistent speeds work on a changing feed
     await browser.close();
   }
 });
+
+test("YouTube controls follow Shorts navigation and leave native controls and watch videos alone", async () => {
+  const fixture = await readFile(fromRepo("tests/shorts.html"), "utf8");
+  const clip = await readFile(fromRepo("tests/clip.webm"));
+  const scripts = [`(${installFixtureHooks.toString()})();`];
+  for (const path of manifest.content_scripts[0].js) {
+    scripts.push(await readFile(fromRepo(path), "utf8"));
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 640 } });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== "https://www.youtube.com") return route.abort();
+      if (url.pathname === "/clip.webm") return route.fulfill({ body: clip, contentType: "video/webm" });
+      return route.fulfill({ body: fixture, contentType: "text/html" });
+    });
+    await page.addInitScript({ content: scripts.join("\n") });
+    await page.goto("https://www.youtube.com/watch?v=fixture");
+    const host = page.locator("#reels-speed-controls");
+    const rate = (selector, expected) => page.waitForFunction(
+      ({ selector, expected }) => document.querySelector(selector)?.playbackRate === expected,
+      { selector, expected },
+    );
+    const short = "ytd-shorts video";
+    const watch = "#watch-player";
+    await rate(watch, 1.75);
+    expect(await host.count()).toBe(0);
+
+    await page.getByText("Open Shorts").click();
+    await host.waitFor();
+    await page.waitForFunction(() => !window.fixtureControls.querySelector('[role="switch"]').disabled);
+    await rate(short, 1.25);
+    const surface = await page.locator("#short-overlay").boundingBox();
+    const point = { x: surface.x + surface.width / 2, y: surface.y + surface.height / 2 };
+
+    await page.mouse.click(point.x, point.y);
+    expect(await page.locator("#short-overlay").getAttribute("data-clicks")).toBe("1");
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await rate(short, 2);
+    await page.mouse.up();
+    await rate(short, 1.25);
+    expect(await page.locator("#short-overlay").getAttribute("data-clicks")).toBe("1");
+
+    await page.getByText("Mute").click({ delay: 350 });
+    expect(await page.locator("#mute").getAttribute("data-clicks")).toBe("1");
+    await rate(short, 1.25);
+
+    const toggle = await page.evaluate(() => {
+      const { x, y, width, height } = window.fixtureControls.querySelector('[role="switch"]').getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+    await page.mouse.click(toggle.x, toggle.y);
+    await rate(short, 1.5);
+    await rate(watch, 1.75);
+
+    await page.mouse.click(toggle.x, toggle.y);
+    await rate(short, 1.25);
+    await page.mouse.click(toggle.x, toggle.y);
+    await rate(short, 1.5);
+
+    await page.getByText("Next Short").click();
+    expect(new URL(page.url()).pathname).toBe("/shorts/two");
+    await rate("#second-short", 1.5);
+
+    await page.getByText("Open Watch").click();
+    await host.waitFor({ state: "detached" });
+    await rate("#second-short", 1);
+    await rate(watch, 1.75);
+
+    await page.goBack();
+    await host.waitFor();
+    await rate("#second-short", 1.5);
+    await page.reload();
+    await host.waitFor();
+    await rate(short, 1.5);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

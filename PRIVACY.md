@@ -1,8 +1,8 @@
 # Privacy policy
 
-Last updated: November 30, 2026
+Last updated: December 2, 2026
 
-Reels Speed is a Chrome extension that changes the playback speed of videos on `www.instagram.com`.
+Reels Speed is a Chrome extension that changes the playback speed of Instagram videos and YouTube Shorts.
 
 ## What the extension stores
 
@@ -18,9 +18,9 @@ These settings stay in your Chrome profile on your computer. Removing the extens
 - It does not collect, store, or send personal data.
 - It does not read your posts, messages, followers, or account details.
 - It makes no network requests and has no analytics or tracking.
-- It does not run on any site other than `www.instagram.com`.
+- Its site access covers `www.instagram.com` and `www.youtube.com`.
 
-On Instagram pages, the extension looks only at video elements and the position of your mouse pointer, so it can change the speed of the video you are holding.
+On YouTube, the extension checks the page address to detect when you enter or leave Shorts. On Instagram and Shorts, it checks the video and where you click to apply the speed controls.
 
 ## Contact
 

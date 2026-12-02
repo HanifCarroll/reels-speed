@@ -1,7 +1,7 @@
 {
   "name": "reels-speed",
   "private": true,
-  "description": "Hold for 2× or set a playback speed on Instagram in desktop Chrome.",
+  "description": "Hold for 2× or set a playback speed on Instagram and YouTube Shorts in desktop Chrome.",
   "license": "MIT",
   "repository": {
     "type": "git",

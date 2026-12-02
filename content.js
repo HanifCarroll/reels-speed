@@ -1,5 +1,11 @@
 (() => {
   const { defaults, idle, normalizeSpeed, videoAtPoint, nextHold, holdMs, holdRate } = reelsSpeed;
+  const isYouTube = location.hostname === "www.youtube.com";
+  const shortsRenderer = "ytd-shorts ytd-reel-video-renderer";
+  const videoSelector = isYouTube ? `${shortsRenderer} video.html5-main-video` : "video";
+  const youtubeRates = new Map();
+  const onShorts = () => location.pathname === "/shorts" || location.pathname.startsWith("/shorts/");
+  let active = !isYouTube || onShorts();
   let { enabled, speed } = defaults;
   let hold = idle;
   let timer;
@@ -29,7 +35,7 @@
     }
     .pill {
       right: 16px;
-      bottom: 104px;
+      bottom: ${isYouTube ? 16 : 104}px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -44,7 +50,7 @@
   const toggle = document.createElement("input");
   toggle.type = "checkbox";
   toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-label", "Apply speed to all videos");
+  toggle.setAttribute("aria-label", isYouTube ? "Apply speed to YouTube Shorts" : "Apply speed to all videos");
   const slider = document.createElement("input");
   Object.assign(slider, { type: "range", min: "1", max: "4", step: "0.25" });
   slider.setAttribute("aria-label", "Playback speed");
@@ -61,7 +67,7 @@
   shadow.append(pill, badge);
 
   function mount() {
-    if (!host.isConnected) document.body?.append(host);
+    if (active && !host.isConnected) document.body?.append(host);
   }
 
   function updateControls() {
@@ -79,12 +85,29 @@
     if (video.playbackRate !== rate) video.playbackRate = rate;
   }
 
+  function restoreYouTubeRate(video) {
+    const rate = youtubeRates.get(video);
+    if (rate === undefined) return;
+    youtubeRates.delete(video);
+    setRate(video, rate);
+  }
+
   function applyRate(video) {
-    setRate(video, hold.phase === "holding" && hold.target === video ? holdRate : desiredRate());
+    if (!active || !video.matches(videoSelector)) return;
+    if (hold.phase === "holding" && hold.target === video) {
+      setRate(video, holdRate);
+    } else if (!isYouTube) {
+      setRate(video, desiredRate());
+    } else if (enabled) {
+      if (!youtubeRates.has(video)) youtubeRates.set(video, video.playbackRate);
+      setRate(video, speed);
+    } else {
+      restoreYouTubeRate(video);
+    }
   }
 
   function applyAll() {
-    document.querySelectorAll("video").forEach(applyRate);
+    if (active) document.querySelectorAll(videoSelector).forEach(applyRate);
   }
 
   function settingsChanged() {
@@ -101,7 +124,7 @@
 
   toggle.addEventListener("change", settingsChanged);
   slider.addEventListener("input", settingsChanged);
-  // Hand keyboard focus back so Instagram's arrow keys keep moving between reels.
+  // Hand keyboard focus back so the site's arrow keys keep moving between reels.
   toggle.addEventListener("change", () => toggle.blur());
   slider.addEventListener("change", () => slider.blur());
   toggle.disabled = slider.disabled = true;
@@ -121,11 +144,17 @@
     const { left, top, right, bottom } = hold.target.getBoundingClientRect();
     badge.hidden = right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight;
     badge.style.top = `${Math.max(8, top + 8)}px`;
+    if (isYouTube) {
+      badge.style.left = `${Math.min(innerWidth - 28, Math.max(28, (left + right) / 2))}px`;
+      badge.style.transform = "translateX(-50%)";
+      return;
+    }
     badge.style.right = `${Math.max(8, innerWidth - right + 8)}px`;
   }
 
   function startHold() {
-    if (hold.phase !== "pending" || !hold.target.isConnected || document.hidden) {
+    if (!active || hold.phase !== "pending" || !hold.target.isConnected ||
+        !hold.target.matches(videoSelector) || document.hidden) {
       endHold();
       return;
     }
@@ -142,14 +171,25 @@
     hold = nextHold(hold, { type: "release" });
     if (previous.phase !== "holding") return;
     badge.hidden = true;
+    if (isYouTube) {
+      if (!youtubeRates.has(previous.target)) setRate(previous.target, previous.previousRate);
+      applyRate(previous.target);
+      return;
+    }
     const desired = desiredRate();
     setRate(previous.target, desired === rateBeforeHold ? previous.previousRate : desired);
   }
 
   window.addEventListener("pointerdown", (event) => {
-    if (!event.isTrusted || event.pointerType !== "mouse" || event.button !== 0) return;
-    const target = event.target === host ? null : videoAtPoint(
-      Array.from(document.querySelectorAll("video"), (video) => ({
+    if (!active || !event.isTrusted || event.pointerType !== "mouse" || event.button !== 0) return;
+    const renderer = isYouTube && event.target.closest(shortsRenderer);
+    const overControl = isYouTube && event.target.closest(
+      "button, a, input, [role=button], [role=slider], [contenteditable=true]",
+    );
+    const candidates = event.target === host || (isYouTube && (!renderer || overControl))
+      ? [] : (renderer || document).querySelectorAll(videoSelector);
+    const target = videoAtPoint(
+      Array.from(candidates, (video) => ({
         target: video,
         rect: video.checkVisibility({ opacityProperty: true, visibilityProperty: true })
           ? video.getBoundingClientRect() : null,
@@ -192,14 +232,35 @@
       if (event.target.localName === "video") applyRate(event.target);
     }, true);
   }
+  if (isYouTube) {
+    // YouTube opens and closes Shorts without loading a new document.
+    navigation.addEventListener("currententrychange", () => {
+      const wasActive = active;
+      active = onShorts();
+      if (active === wasActive) return;
+      if (active) {
+        mount();
+        applyAll();
+      } else {
+        endHold();
+        hold = idle;
+        youtubeRates.forEach((_, video) => restoreYouTubeRate(video));
+        host.remove();
+      }
+    });
+  }
   new MutationObserver((records) => {
+    if (!active) return;
     mount();
-    if (hold.target && !hold.target.isConnected) endHold();
+    if (hold.target && (!hold.target.isConnected || !hold.target.matches(videoSelector))) endHold();
+    youtubeRates.forEach((_, video) => {
+      if (!video.isConnected || !video.matches(videoSelector)) restoreYouTubeRate(video);
+    });
     for (const { addedNodes } of records) {
       for (const node of addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) continue;
         if (node.localName === "video") applyRate(node);
-        node.querySelectorAll("video").forEach(applyRate);
+        node.querySelectorAll(videoSelector).forEach(applyRate);
       }
     }
   }).observe(document, { childList: true, subtree: true });
