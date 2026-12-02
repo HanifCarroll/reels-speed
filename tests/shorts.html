@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YouTube Shorts speed test fixture</title>
+  <style>
+    ytd-shorts { display: block; }
+    ytd-reel-video-renderer { position: relative; display: block; width: 225px; height: 400px; margin: 0 auto; }
+    video { width: 100%; height: 100%; }
+    #watch-player { width: 120px; height: 80px; }
+    #short-overlay { position: absolute; inset: 0; }
+    #mute { position: absolute; top: 10px; left: 10px; }
+  </style>
+</head>
+<body>
+  <button id="open-shorts">Open Shorts</button>
+  <button id="open-watch">Open Watch</button>
+  <button id="next">Next Short</button>
+  <video id="watch-player" src="/clip.webm"></video>
+  <ytd-shorts>
+    <ytd-reel-video-renderer>
+      <video class="html5-main-video" src="/clip.webm"></video>
+      <div id="short-overlay" data-clicks="0">
+        <button id="mute" data-clicks="0">Mute</button>
+      </div>
+    </ytd-reel-video-renderer>
+  </ytd-shorts>
+  <script>
+    document.querySelector("#watch-player").playbackRate = 1.75;
+    document.querySelector("ytd-shorts video").playbackRate = 1.25;
+    for (const id of ["#short-overlay", "#mute"]) {
+      document.querySelector(id).addEventListener("click", (event) => event.currentTarget.dataset.clicks++);
+    }
+    document.querySelector("#open-shorts").addEventListener("click", () => history.pushState(null, "", "/shorts/one"));
+    document.querySelector("#open-watch").addEventListener("click", () => history.pushState(null, "", "/watch?v=fixture"));
+    document.querySelector("#next").addEventListener("click", () => {
+      history.pushState(null, "", "/shorts/two");
+      const video = document.createElement("video");
+      Object.assign(video, { id: "second-short", className: "html5-main-video", src: "/clip.webm" });
+      document.querySelector("ytd-shorts video").replaceWith(video);
+    });
+  </script>
+</body>
+</html>
